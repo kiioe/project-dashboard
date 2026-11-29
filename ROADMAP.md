@@ -8,8 +8,8 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 1. ~~Split up `src/App.jsx` + Time Tracking paging/filters~~ (done 29 Nov 2026).
 2. **Simpler entry + auto-filled figures** (mock-ups first) + billing details auto-fill + new cost item's Quantity fix. Likely one small SQL step (default hourly rate in Settings).
 3. **Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code.
-4. **Test copy + automated tests** (also turns `supabase/` into migrations).
-5. **Launch prep:** hosting plan (Cloudflare if chosen), redirect the old address, Supabase Pro + remove keep-alive.
+4. **Test copy + automated tests** (also turns `supabase/` into migrations) + zero-downtime database changes (add first, remove later).
+5. **Launch prep:** hosting plan (Cloudflare if chosen), redirect the old address, Supabase Pro + remove keep-alive, check Clerk's session length (no-logout checks).
 6. **Recharts 2 → 3.**
 7. **Easier task entry + templates.**
 8. **Deadlines overview + receipt attachments.**
@@ -36,6 +36,7 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 - [ ] **Watch for Cloudflare's registrant-check email** for both domains (Nominet shows name and address "awaiting validation"); unvalidated .uk domains can be suspended.
 - [ ] **Install Tailwind properly** (PostCSS/CLI in the Vite build) and remove the CDN script from `index.html`.
 - [ ] **A test copy of the app.** Separate Supabase project + Vercel previews; turn `supabase/` files into Supabase migrations.
+- [ ] **Zero downtime and no logouts.** Database changes add first, ship the code, remove old parts later (never rename or drop what the live app uses); Vercel instant rollback for bad deploys. At launch: Supabase Pro (no pausing), check Clerk's session length, never change the Clerk instance, keys or main domain once there are customers, switch DNS only once a new host is ready. If code is later lazy-loaded or made offline, add a "new version, refresh" prompt.
 
 ## 2. Making it easier to keep building
 
