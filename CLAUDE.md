@@ -14,7 +14,10 @@ The to-do list is in `ROADMAP.md`. Keep it up to date.
 
 ## Code map
 
-- `src/App.jsx`: the main screen (project form, timeline, budget chart, time tracking, project table) and, below 768px wide, the phone layout (`renderPhone`). Large; splitting it up is on the roadmap.
+- `src/App.jsx`: sign-in screens and the choice of layout only.
+- `src/dashboard/useDashboard.js`: all the dashboard's data and actions (fetching, saving, time filters and paging). Screens get its result as a `d` prop and destructure what they need.
+- `src/dashboard/DesktopDashboard.jsx` (header + sections, 768px and up) and `DesktopSections.jsx` (metrics, timeline, budget chart, project table, invoices list). `PhoneApp.jsx` (phone header and tabs) and `PhoneProjectsTab.jsx`. `ProjectForm.jsx`, `GenerateInvoiceButton.jsx`, `DashboardDialogs.jsx` (invoice, payments, Settings dialogs) are shared by both layouts.
+- `src/dashboard/TimeTracking.jsx`: log time form, entries list (desktop section and phone tab), editing, filters (project, from/to), total hours and "Show more" (50 at a time).
 - `src/PhoneLayout.jsx`: phone shell (header, bottom tabs, drag-down refresh), `useIsPhone()`, round + `AddButton`, slide-up `BottomSheet`, `ProjectTitle` (tap to switch project). `src/PhoneOverview.jsx`: the phone Overview (coming up, budget bars). `TasksPanel` and `CostsPanel` take `phone` to add via the + button. `public/` holds the app icons and `manifest.webmanifest` (installable app).
 - `src/CostsPanel.jsx`: cost categories and items, billing logged time, the "Generate invoice" button and the project's issued invoices.
 - `src/TasksPanel.jsx`: project tasks. Progress comes from these.
