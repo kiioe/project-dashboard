@@ -88,8 +88,9 @@ export default function useDashboard() {
 
   // The organisation's date format (UK unless an admin chose US). No row yet means UK.
   const fetchDateFormat = async () => {
-    const { data } = await supabase.from('org_settings').select('date_format').eq('org_id', organization.id).maybeSingle();
+    const { data } = await supabase.from('org_settings').select('date_format, default_hourly_rate').eq('org_id', organization.id).maybeSingle();
     setDateFormat(DATE_FORMATS[data?.date_format] ? data.date_format : DEFAULT_DATE_FORMAT);
+    setDefaultRate(data?.default_hourly_rate == null ? null : Number(data.default_hourly_rate));
   };
 
   const fetchProjects = async () => {
@@ -267,6 +268,7 @@ export default function useDashboard() {
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newProject, setNewProject] = useState(emptyProject);
+  const [defaultRate, setDefaultRate] = useState(null); // Settings → Rates and prices (null = none set)
   const [projectError, setProjectError] = useState('');
   const [editingId, setEditingId] = useState(null); // null = adding a new project
   const [confirmDeleteId, setConfirmDeleteId] = useState(null); // project waiting for delete confirmation
@@ -300,10 +302,32 @@ export default function useDashboard() {
     setProjectError('');
   };
 
+  // A new project starts from defaults (agreed 29 Nov 2026): owner = you, the usual currency
+  // (your most recent project's), the organisation's default hourly rate, start date today.
+  const newProjectDefaults = () => {
+    const latest = projects.reduce((a, p) => (!a || p.id > a.id ? p : a), null);
+    return {
+      ...emptyProject,
+      owner: user?.fullName || user?.firstName || user?.primaryEmailAddress?.emailAddress || '',
+      currency: latest && CURRENCIES[latest.currency] ? latest.currency : DEFAULT_CURRENCY,
+      hourlyRate: defaultRate ? String(defaultRate) : ''
+    };
+  };
+
+  // Clients already used on other projects, newest first, for the Client suggestions.
+  const knownClients = (() => {
+    const seen = new Map();
+    [...projects].sort((a, b) => b.id - a.id).forEach(p => {
+      const name = (p.client_name || '').trim();
+      if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), { name, address: p.client_address || '' });
+    });
+    return [...seen.values()];
+  })();
+
   const openNewProjectForm = () => {
     if (showAddForm && editingId === null) return closeProjectForm();
     setEditingId(null);
-    setNewProject(emptyProject);
+    setNewProject(newProjectDefaults());
     setProjectError('');
     setShowAddForm(true);
   };
@@ -333,12 +357,14 @@ export default function useDashboard() {
   const currencyLocked = editingId !== null && categories.some(c => c.project_id === editingId);
 
   const saveProject = async () => {
-    if (!newProject.name.trim() || !newProject.startDate || !newProject.endDate) {
-      setProjectError('Add a project name, start date and end date.');
+    if (!newProject.name.trim() || !newProject.endDate) {
+      setProjectError('Add a project name and event date.');
       return;
     }
-    if (newProject.endDate < newProject.startDate) {
-      setProjectError('The end date can’t be before the start date.');
+    // No start date chosen: today, or the event date if that's earlier.
+    const startDate = newProject.startDate || (todayStr() < newProject.endDate ? todayStr() : newProject.endDate);
+    if (newProject.endDate < startDate) {
+      setProjectError('The event date can’t be before the start date.');
       return;
     }
     // Budget and Amount Spent: 0 or more, up to 2 decimal places; blank counts as 0.
@@ -360,7 +386,7 @@ export default function useDashboard() {
     const details = {
       name: newProject.name.trim(),
       status: newProject.status,
-      start_date: newProject.startDate,
+      start_date: startDate,
       end_date: newProject.endDate,
       owner: newProject.owner,
       budget,
@@ -521,9 +547,9 @@ export default function useDashboard() {
   return {
     user, organization, isAdmin, supabase, loading, isPhone, inputClass,
     // settings and dates
-    dateFormat, setDateFormat, fd, shortDate, showSettings, setShowSettings,
+    dateFormat, setDateFormat, fd, shortDate, showSettings, setShowSettings, defaultRate, setDefaultRate,
     // projects
-    projects, metrics, showAddForm, newProject, setNewProject, projectError, editingId, currencyLocked,
+    projects, metrics, knownClients, showAddForm, newProject, setNewProject, projectError, editingId, currencyLocked,
     openNewProjectForm, closeProjectForm, startEditing, saveProject, deleteProject,
     confirmDeleteId, setConfirmDeleteId, deleteError, setDeleteError,
     projectName, getStatusColor, getDaysRemaining, getGanttPosition, progressFor,

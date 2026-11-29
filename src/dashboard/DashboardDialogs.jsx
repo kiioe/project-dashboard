@@ -5,7 +5,7 @@ import SettingsDialog from '../SettingsDialog';
 
 // Dialogs that open over either layout: invoice preview, payments & credit notes, Settings.
 export default function DashboardDialogs({ d }) {
-  const { organization, isAdmin, supabase, isPhone, dateFormat, setDateFormat, showSettings, setShowSettings, projects, projectName, categories, unbilledTime, invoices, invoiceItems, uninvoicedItemsFor, unbilledTimeFor, invoiceFor, setInvoiceFor, moneyFor, setMoneyFor, moneyOf, invoiceProjectName, refreshAfterInvoice } = d;
+  const { organization, isAdmin, supabase, isPhone, dateFormat, setDateFormat, setDefaultRate, showSettings, setShowSettings, projects, projectName, categories, unbilledTime, invoices, invoiceItems, uninvoicedItemsFor, unbilledTimeFor, invoiceFor, setInvoiceFor, moneyFor, setMoneyFor, moneyOf, invoiceProjectName, refreshAfterInvoice } = d;
   return (
     <>
       {invoiceFor !== null && isAdmin && projects.some(p => p.id === invoiceFor) && (
@@ -43,6 +43,7 @@ export default function DashboardDialogs({ d }) {
           orgId={organization.id}
           phone={isPhone}
           onDateFormatChange={setDateFormat}
+          onDefaultRateChange={setDefaultRate}
           onClose={() => setShowSettings(false)}
         />
       )}

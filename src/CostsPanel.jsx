@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2, Pencil, Clock, FileDown, X } from 'lucide-react';
 import { MONEY_TYPING, parseMoney, CURRENCIES, formatMoney, sumMoney } from './money';
 import { AddButton, BottomSheet } from './PhoneLayout';
@@ -51,31 +51,82 @@ const validateItem = (d) => {
   return [null, { description, supplier: d.supplier.trim(), quantity, unit_cost: unitCost, status: d.status, due_date: d.dueDate || null }];
 };
 
+// Past cost items whose name matches what's being typed (latest price first), from price_suggestions().
+const matchesFor = (suggestions, text) => {
+  const q = text.trim().toLowerCase();
+  if (!suggestions || q.length < 2) return [];
+  return suggestions
+    .filter(s => s.description.toLowerCase().includes(q) && s.description.toLowerCase() !== q)
+    .slice(0, 4);
+};
+
 // The fields for adding or editing an item. Kept outside the panel so typing doesn't lose focus.
-function ItemFields({ draft, onChange, symbol, onSave, onCancel, saveLabel }) {
+// Labels sit above every field (29 Nov 2026). When adding, typing the item's name suggests past
+// items: picking one fills the supplier and the latest price ("last used <date>").
+function ItemFields({ draft, onChange, symbol, onSave, onCancel, saveLabel, suggestions = null }) {
+  const { date } = useDates();
+  const [focused, setFocused] = useState(false);
   const quantity = parseMoney(draft.quantity);
   const unitCost = parseMoney(draft.unitCost);
   const preview = quantity !== null && unitCost !== null ? Math.round(quantity * unitCost * 100) / 100 : null;
+  const matches = focused ? matchesFor(suggestions, draft.description) : [];
+  const label = 'flex flex-col gap-1 text-xs font-medium text-slate-600';
+  const pick = (s) => {
+    onChange({ description: s.description, supplier: s.supplier || draft.supplier, unitCost: String(Number(s.unit_cost)) });
+    setFocused(false);
+  };
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      <input aria-label="Item description" placeholder="Item, e.g. Marquee hire" value={draft.description}
-        onChange={(e) => onChange({ description: e.target.value })} className={`${inputClass} sm:col-span-2`} />
-      <input aria-label="Supplier" placeholder="Supplier (optional)" value={draft.supplier}
-        onChange={(e) => onChange({ supplier: e.target.value })} className={inputClass} />
-      <input aria-label="Quantity" inputMode="decimal" placeholder="Quantity (or hours)" value={draft.quantity}
-        onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ quantity: e.target.value })} className={inputClass} />
-      <input aria-label="Unit cost" inputMode="decimal" placeholder={`Unit cost (or hourly rate) in ${symbol}`} value={draft.unitCost}
-        onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ unitCost: e.target.value })} className={inputClass} />
-      <select aria-label="Item status" value={draft.status}
-        onChange={(e) => onChange({ status: e.target.value })} className={inputClass}>
-        {ITEM_STATUSES.map(s => <option key={s}>{s}</option>)}
-      </select>
-      <label className="flex items-center gap-2 text-sm text-slate-600">
-        Due
-        <DateInput aria-label="Due date" value={draft.dueDate} wrapperClassName="flex flex-col flex-1 min-w-0"
-          onChange={(e) => onChange({ dueDate: e.target.value })} className={`${inputClass} w-full`} />
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="sm:col-span-2 relative">
+        <label className={label}>
+          Item
+          <input placeholder="Marquee hire" value={draft.description} autoComplete="off"
+            onFocus={() => setFocused(true)} onBlur={() => setTimeout(() => setFocused(false), 150)}
+            onChange={(e) => onChange({ description: e.target.value })} className={`${inputClass} text-slate-900 font-normal`} />
+        </label>
+        {matches.length > 0 && (
+          <ul className="mt-1 border border-slate-200 rounded-lg bg-white divide-y divide-slate-100" role="listbox" aria-label="Past items">
+            {matches.map(s => (
+              <li key={s.description} role="option" aria-selected="false">
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)}
+                  className="w-full text-left px-3 py-2 min-h-[44px] hover:bg-slate-50 text-sm">
+                  <span className="font-medium text-slate-800">{s.description}</span>
+                  <span className="text-slate-700"> · {formatMoney(Number(s.unit_cost), draft.currency)}</span>
+                  <span className="block text-xs text-slate-500">
+                    {s.supplier ? `${s.supplier} · ` : ''}last used {date(s.last_used)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <label className={label}>
+        Supplier (optional)
+        <input value={draft.supplier} onChange={(e) => onChange({ supplier: e.target.value })} className={`${inputClass} text-slate-900 font-normal`} />
       </label>
-      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+      <label className={label}>
+        Quantity (or hours)
+        <input inputMode="decimal" value={draft.quantity} onFocus={(e) => e.target.select()}
+          onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ quantity: e.target.value })} className={`${inputClass} text-slate-900 font-normal`} />
+      </label>
+      <label className={label}>
+        Unit cost ({symbol})
+        <input inputMode="decimal" value={draft.unitCost}
+          onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ unitCost: e.target.value })} className={`${inputClass} text-slate-900 font-normal`} />
+      </label>
+      <label className={label}>
+        Status
+        <select value={draft.status} onChange={(e) => onChange({ status: e.target.value })} className={`${inputClass} text-slate-900 font-normal`}>
+          {ITEM_STATUSES.map(s => <option key={s}>{s}</option>)}
+        </select>
+      </label>
+      <label className={label}>
+        Due date (optional)
+        <DateInput value={draft.dueDate} wrapperClassName="flex flex-col min-w-0"
+          onChange={(e) => onChange({ dueDate: e.target.value })} className={`${inputClass} w-full text-slate-900 font-normal`} />
+      </label>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2 self-end">
         <button onClick={onSave} className={primaryButton}>{saveLabel}</button>
         <button onClick={onCancel} className={secondaryButton}>Cancel</button>
         {preview !== null && <span className="text-sm text-slate-600">Total: <strong>{formatMoney(preview, draft.currency)}</strong></span>}
@@ -98,6 +149,14 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
   const [newCategory, setNewCategory] = useState({ name: '', budget: '' });
   const [newItems, setNewItems] = useState({}); // draft item per category id
   const [addingItemTo, setAddingItemTo] = useState(null);
+  // Price suggestions from this organisation's past items in the project's currency (admins add items).
+  const [suggestions, setSuggestions] = useState(null);
+  const loadSuggestions = async () => {
+    const { data, error: e } = await supabase.rpc('price_suggestions', { p_currency: project.currency });
+    if (!e) setSuggestions(data || []);
+  };
+  useEffect(() => { if (isAdmin) loadSuggestions(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, project.currency]);
   const [editingItem, setEditingItem] = useState(null); // { id, draft }
   const [editingCategory, setEditingCategory] = useState(null); // { id, name, budget }
   const [confirmDelete, setConfirmDelete] = useState(null); // e.g. 'category-3' or 'item-12'
@@ -193,6 +252,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
     if (ok) {
       setNewItems({ ...newItems, [categoryId]: emptyItem });
       setAddingItemTo(null);
+      loadSuggestions();
     }
     return ok;
   };
@@ -535,6 +595,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                   onSave={() => addItem(category.id)}
                   onCancel={() => setAddingItemTo(null)}
                   saveLabel="Save item"
+                  suggestions={suggestions}
                 />
               </div>
             ) : (
@@ -597,6 +658,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                     onSave={async () => { if (await addItem(catId)) close(); }}
                     onCancel={close}
                     saveLabel="Save item"
+                  suggestions={suggestions}
                   />
                 )}
                 {error && <p className="text-red-600 text-sm" role="alert">{error}</p>}
