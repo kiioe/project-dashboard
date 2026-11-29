@@ -154,7 +154,72 @@ export function EntryActions({ d, entry }) {
   );
 }
 
-//FILTERS
+const hoursText = (h) => `${Number(h.toFixed(2))} h`;
+
+// Filters for the list: one project or all, and a date range. Changing them starts again from the newest 50.
+export function TimeFilters({ d, phone = false }) {
+  const { projects, timeFilter, setTimeFilter, timeFiltered, timeRangeBad, inputClass } = d;
+  const set = (k, v) => setTimeFilter({ ...timeFilter, [k]: v });
+  const field = phone ? 'min-h-[44px] px-3 border border-slate-300 rounded-lg bg-white text-base w-full' : inputClass;
+  return (
+    <div>
+      <div className={phone ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 md:grid-cols-4 gap-4 items-start'}>
+        <label className="flex flex-col gap-1 text-sm text-slate-600">
+          Project
+          <select value={timeFilter.projectId} onChange={(e) => set('projectId', e.target.value)} className={field}>
+            <option value="">All projects</option>
+            {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-600">
+          From
+          <DateInput aria-label="From date" value={timeFilter.from} onChange={(e) => set('from', e.target.value)} className={field} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-600">
+          To
+          <DateInput aria-label="To date" value={timeFilter.to} onChange={(e) => set('to', e.target.value)} className={field} />
+        </label>
+        {timeFiltered && (
+          <button onClick={() => setTimeFilter({ projectId: '', from: '', to: '' })}
+            className={`text-sm text-blue-700 hover:text-blue-900 ${phone ? 'min-h-[44px] text-left' : 'md:mt-8 text-left'}`}>
+            Clear filters
+          </button>
+        )}
+      </div>
+      {timeRangeBad && <p className="text-red-600 text-sm mt-2" role="alert">The “To” date is before the “From” date.</p>}
+    </div>
+  );
+}
+
+// "12.5 h in 37 entries" for everything that matches, not just the entries shown.
+export function TimeTotal({ d, className = '' }) {
+  const { timeCount, timeTotalHours, timeFiltered } = d;
+  if (timeCount === 0) return null;
+  return (
+    <p className={`text-sm text-slate-600 ${className}`}>
+      <span className="font-semibold text-slate-800">{hoursText(timeTotalHours)}</span> in {timeCount} {timeCount === 1 ? 'entry' : 'entries'}{timeFiltered ? '' : ' in all'}
+    </p>
+  );
+}
+
+// Loads the next 50 under the list.
+export function ShowMoreTime({ d, phone = false }) {
+  const { timeEntries, timeCount, showMoreTime } = d;
+  if (timeEntries.length >= timeCount) return null;
+  return (
+    <div className={`flex items-center gap-3 ${phone ? 'justify-center' : ''} mt-4`}>
+      <button onClick={showMoreTime}
+        className={`border border-slate-300 bg-white text-slate-800 rounded-lg text-sm font-medium hover:bg-slate-50 ${phone ? 'min-h-[44px] px-4' : 'px-4 py-2'}`}>
+        Show more
+      </button>
+      <span className="text-xs text-slate-500">Showing {timeEntries.length} of {timeCount}</span>
+    </div>
+  );
+}
+
+const emptyText = (d, phone) => d.timeFiltered
+  ? 'No time matches these filters.'
+  : phone ? 'No time logged yet. Tap + to log some.' : 'No time logged yet.';
 
 // Desktop section.
 export function TimeTrackingSection({ d }) {
@@ -169,9 +234,14 @@ export function TimeTrackingSection({ d }) {
 
       <TimeForm d={d} />
 
-      <div className="overflow-x-auto mt-6">
+      <div className="mt-6 pt-6 border-t border-slate-100">
+        <TimeFilters d={d} />
+        <TimeTotal d={d} className="mt-4" />
+      </div>
+
+      <div className="overflow-x-auto mt-2">
         {timeEntries.length === 0 ? (
-          <p className="text-slate-500 text-sm">No time logged yet.</p>
+          <p className="text-slate-500 text-sm mt-2">{emptyText(d, false)}</p>
         ) : (
           <table className="w-full">
             <thead>
@@ -188,7 +258,7 @@ export function TimeTrackingSection({ d }) {
               {timeEntries.map((entry) => editingEntry?.id === entry.id ? (
                 <tr key={entry.id} className="border-b border-slate-100 bg-blue-50/40">
                   <td colSpan={6} className="py-3 px-4">
-                    {<EntryEditFields d={d} entry={entry} />}
+                    <EntryEditFields d={d} entry={entry} />
                   </td>
                 </tr>
               ) : (
@@ -201,7 +271,7 @@ export function TimeTrackingSection({ d }) {
                     {entry.user_id === user.id ? 'You' : 'Teammate'}
                   </td>
                   <td className="py-3 px-4">
-                    {<EntryActions d={d} entry={entry} />}
+                    <EntryActions d={d} entry={entry} />
                   </td>
                 </tr>
               ))}
@@ -209,6 +279,7 @@ export function TimeTrackingSection({ d }) {
           </table>
         )}
       </div>
+      <ShowMoreTime d={d} />
       <SectionFeedback section="time" className="mt-4" />
     </div>
   );
@@ -216,7 +287,7 @@ export function TimeTrackingSection({ d }) {
 
 // Phone Time tab.
 export function PhoneTimeTab({ d, pickedId }) {
-  const { user, isAdmin, shortDate, projectName, timeEntries, newEntry, setNewEntry, setTimeError, editingEntry, timeSheetOpen, setTimeSheetOpen } = d;
+  const { user, isAdmin, shortDate, projectName, timeEntries, newEntry, setNewEntry, setTimeError, editingEntry, timeSheetOpen, setTimeSheetOpen, timeFiltered } = d;
   return (
     <>
       <h1 className="text-2xl font-bold">Time</h1>
@@ -232,8 +303,15 @@ export function PhoneTimeTab({ d, pickedId }) {
           <BottomSheet open={timeSheetOpen} title="Log time" onClose={() => setTimeSheetOpen(false)}>
             <TimeForm d={d} />
           </BottomSheet>
+          <details className={phoneCard} open={timeFiltered || undefined}>
+            <summary className="min-h-[24px] text-sm font-medium text-slate-800 cursor-pointer">
+              Filter{timeFiltered ? ' (on)' : ''}
+            </summary>
+            <div className="mt-3"><TimeFilters d={d} phone /></div>
+          </details>
+          <TimeTotal d={d} />
           {timeEntries.length === 0 ? (
-            <p className="text-slate-500 text-sm">No time logged yet. Tap + to log some.</p>
+            <p className="text-slate-500 text-sm">{emptyText(d, true)}</p>
           ) : (
             <ul className={`${phoneCard} p-0 divide-y divide-slate-100`}>
               {timeEntries.map(entry => (
@@ -248,7 +326,7 @@ export function PhoneTimeTab({ d, pickedId }) {
                       </span>
                       <span className="flex flex-col items-end gap-1 shrink-0">
                         <span className="text-sm font-semibold">{Number(entry.hours).toFixed(2)} h</span>
-                        <span className="flex items-center gap-3">{<EntryActions d={d} entry={entry} />}</span>
+                        <span className="flex items-center gap-3"><EntryActions d={d} entry={entry} /></span>
                       </span>
                     </div>
                   )}
@@ -256,6 +334,7 @@ export function PhoneTimeTab({ d, pickedId }) {
               ))}
             </ul>
           )}
+          <ShowMoreTime d={d} phone />
           <SectionFeedback section="time" />
         </>
       )}

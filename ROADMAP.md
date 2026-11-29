@@ -1,7 +1,20 @@
 # SQNCE roadmap
 
-In priority order. Pick one item per session; tick it off here when it's merged.
-The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/sequence-todo.md`). Update both when either changes.
+In priority order. Work goes in planned chats (below); tick items off here when merged.
+The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/sequence-todo.md`), which is the single source of truth. Update both when either changes.
+
+## Planned chats (grouped 26 Nov 2026)
+
+1. ~~Split up `src/App.jsx` + Time Tracking paging/filters~~ (done 29 Nov 2026).
+2. **Simpler entry + auto-filled figures** (mock-ups first) + billing details auto-fill + new cost item's Quantity fix. Likely one small SQL step (default hourly rate in Settings).
+3. **Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code.
+4. **Test copy + automated tests** (also turns `supabase/` into migrations).
+5. **Launch prep:** hosting plan (Cloudflare if chosen), redirect the old address, Supabase Pro + remove keep-alive.
+6. **Recharts 2 → 3.**
+7. **Easier task entry + templates.**
+8. **Deadlines overview + receipt attachments.**
+9. **Let team members do more** (permissions; full live test).
+10. **Client side of money** (money; full live test).
 
 ## 1. Before real customers use it
 
@@ -15,6 +28,8 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 - [ ] Idea: **more in Settings** (25 Nov, left out for now): organisation name, default currency for new projects, a "VAT ticked by default" switch, and letting admins change the next invoice number.
 - [ ] Idea: **Feedback inbox** screen just for E, instead of reading feedback in Supabase.
 - [x] **UK date format** (24 Nov 2026): one setting per organisation (UK by default, US as the option; admins change it in Settings; it was under "Your details" in the invoice preview until 25 Nov). Every date in the app, invoices and PDFs follows it (28 Nov 2026, 28/11/2026 in tight columns, 28 November 2026 on PDFs). Date pickers stay the browser's own, with the date echoed underneath in the organisation's format. Code: `src/dates.jsx`; SQL: `supabase/date-format.sql`.
+- [ ] **Simpler entry + auto-filled figures (rules agreed 29 Nov; chat 2).** New project asks only Name, Event date, Client (the rest from defaults, under a folded "More details"); visible labels above fields; tap a figure to edit it; defaults (today, you, Quoted, usual currency, Quantity selected); one default hourly rate per organisation in Settings → Rates & prices; cost items suggest past matches with the latest price ("last used <date>"); "Raise all prices by __%" in Settings; changes only affect new entries; no live price feeds.
+- [ ] **New cost item's Quantity starts selected** (chat 2): it starts at 1, so typing "1" gives 11.
 - [ ] **Billing details partly filled in (E, 22 Nov).** Invoice business details and client filled in from what's already in the app (organisation name, signed-in user's email, clients used before). Rules to agree.
 - [ ] **Brand name is SQNCE** (decided 21 Nov 2026): a SEQUENCE word mark exists in classes 9/42 (Sequence HQ Ltd, billing software). The app's visible text, page title and home-screen name now say SQNCE (22 Nov). Search the UK IPO for SQNCE before filing.
 - [ ] **Redirect the old address** `project-dashboard-wczx.vercel.app` to `sqnce.co.uk` once nothing relies on it.
@@ -24,11 +39,11 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 
 ## 2. Making it easier to keep building
 
-- [ ] **Split up `src/App.jsx`** (about 1,000 lines) into screens/components.
+- [x] **Split up `src/App.jsx`** (29 Nov 2026): no visible change. `App.jsx` is now just sign-in and layout choice; data and actions in `src/dashboard/useDashboard.js`; screens in `src/dashboard/` (desktop sections, phone app and Projects tab, project form, time tracking, dialogs).
 - [ ] **Automated tests** for billing, VAT, rounding, invoicing, progress-from-tasks and date formats.
 - [ ] **Delete redundant code:** unused code; the second Vercel project (`project-dashboard`) if not needed; `supabase/bill-logged-time.sql` (superseded by `billing-v2.sql`); `claim_invoice_number()` (replaced by `issue_invoice()`); old merged branches.
 - [ ] **Library upgrades:** Recharts 2 → 3 (2.x no longer maintained); Vite 4 → current.
-- [ ] **Time Tracking paging/filters** (the list shows only the latest 50 entries).
+- [x] **Time Tracking paging and filters** (29 Nov 2026): newest 50 first, "Show more" loads 50 more ("Showing 50 of 120"); filter by project and From/To dates (Clear filters); total hours and entries for everything that matches. Same on the phone (folded "Filter"). No SQL. Code: `src/dashboard/TimeTracking.jsx`.
 - [ ] Idea: **page addresses inside the app** (e.g. `/projects/123`), so links can be shared. Today everything lives at `/`; any other path is a 404.
 
 ## 3. Useful for planners
