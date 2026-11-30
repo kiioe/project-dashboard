@@ -17,6 +17,7 @@ export default function DashboardDialogs({ d }) {
           supabase={supabase}
           orgId={organization.id}
           onIssued={refreshAfterInvoice}
+          fallbackSeller={{ business_name: organization.name || '', email: d.user?.primaryEmailAddress?.emailAddress || '' }}
           onClose={() => setInvoiceFor(null)}
         />
       )}
@@ -43,6 +44,10 @@ export default function DashboardDialogs({ d }) {
           orgId={organization.id}
           phone={isPhone}
           onDateFormatChange={setDateFormat}
+          onHourlyRateChange={d.setDefaultHourlyRate}
+          priceCount={d.priceBook.length}
+          priceRaises={d.priceRaises}
+          onPricesChanged={d.refreshOrgSettings}
           onClose={() => setShowSettings(false)}
         />
       )}
