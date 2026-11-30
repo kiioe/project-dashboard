@@ -1,3 +1,4 @@
+import InlineMoney from '../InlineMoney';
 import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Calendar, Pencil, Trash2, TrendingUp, Clock, CheckCircle, AlertCircle } from 'lucide-react';
@@ -186,7 +187,9 @@ export function ProjectList({ d }) {
                   </div>
                 </td>
                 <td className="py-3 px-4 text-sm text-slate-600">
-                  {formatMoney(spentFor(project), project.currency)} / {formatMoney(project.budget, project.currency)}
+                  {formatMoney(spentFor(project), project.currency)} /{' '}
+                  <InlineMoney value={project.budget} display={formatMoney(project.budget, project.currency)} label={`budget of ${project.name}`}
+                    canEdit={isAdmin} onSave={(budget) => d.updateProject(project.id, { budget })} />
                 </td>
                 <td className="py-3 px-4">
                   <div className="flex flex-col items-start gap-1">

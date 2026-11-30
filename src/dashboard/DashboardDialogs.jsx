@@ -17,6 +17,7 @@ export default function DashboardDialogs({ d }) {
           supabase={supabase}
           orgId={organization.id}
           onIssued={refreshAfterInvoice}
+          fallbackSeller={{ business_name: organization.name || '', email: d.user?.primaryEmailAddress?.emailAddress || '' }}
           onClose={() => setInvoiceFor(null)}
         />
       )}

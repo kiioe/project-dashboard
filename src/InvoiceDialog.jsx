@@ -34,7 +34,8 @@ export const timeLines = (entries, projectRate) => {
 // The one-click invoice: a pre-filled preview of everything not yet invoiced on the project.
 // Downloading records the invoice (and bills any ticked logged time), so the next one picks up only new items.
 // Your business details are asked for only the first time, then saved for the organisation.
-export default function InvoiceDialog({ project, categories, items, unbilledTime, supabase, orgId, onIssued, onClose }) {
+// `fallbackSeller` (organisation name, your sign-in email) fills the business details the first time, until they're saved.
+export default function InvoiceDialog({ project, categories, items, unbilledTime, supabase, orgId, onIssued, onClose, fallbackSeller = {} }) {
   const { fmt, date, dates } = useDates();
   const money = (n) => formatMoney(n, project.currency);
   const projectRate = Number(project.hourly_rate) || 0;
@@ -56,7 +57,7 @@ export default function InvoiceDialog({ project, categories, items, unbilledTime
     (async () => {
       const { data } = await supabase.from('org_invoice_settings').select('*').eq('org_id', orgId).maybeSingle();
       const s = data ? { ...emptySeller, ...data } : emptySeller;
-      setSeller(s);
+      setSeller(s.business_name ? s : { ...s, business_name: fallbackSeller.business_name || '', email: s.email || fallbackSeller.email || '' });
       setEditingSeller(!s.business_name);
       // VAT is added by default, at the saved rate (20% unless changed).
       const defaultRate = Number(s.default_vat_rate) > 0 ? Number(s.default_vat_rate) : 20;

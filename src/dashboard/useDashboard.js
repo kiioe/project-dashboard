@@ -405,6 +405,14 @@ export default function useDashboard() {
     fetchProjects();
   };
 
+  // Changes one or two figures in place (e.g. the budget, tapped in the project list). Returns true when saved.
+  const updateProject = async (id, changes) => {
+    const { error } = await supabase.from('projects').update(changes).eq('id', id);
+    if (error) return false;
+    setProjects(ps => ps.map(p => p.id === id ? { ...p, ...changes } : p)); // no reload, so the list doesn't flash
+    return true;
+  };
+
   // Deleting a project also deletes its cost categories and items, so it's confirmed first.
   const deleteProject = async (id) => {
     const { error } = await supabase.from('projects').delete().eq('id', id);
@@ -549,7 +557,7 @@ export default function useDashboard() {
     dateFormat, setDateFormat, fd, defaultHourlyRate, setDefaultHourlyRate, priceRaises, priceBook, refreshOrgSettings: fetchDateFormat, shortDate, showSettings, setShowSettings,
     // projects
     projects, metrics, showAddForm, newProject, setNewProject, projectError, editingId, currencyLocked,
-    openNewProjectForm, closeProjectForm, startEditing, saveProject, deleteProject,
+    openNewProjectForm, closeProjectForm, startEditing, saveProject, updateProject, deleteProject,
     confirmDeleteId, setConfirmDeleteId, deleteError, setDeleteError,
     projectName, getStatusColor, getDaysRemaining, getGanttPosition, progressFor,
     chartCurrency, setChartCurrency, budgetData, projectCountFor,

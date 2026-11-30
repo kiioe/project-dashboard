@@ -25,6 +25,14 @@ export default function ProjectForm({ d }) {
   if (!(showAddForm && isAdmin)) return null;
 
   const isNew = editingId === null;
+  // Clients from the organisation's other projects (latest address for each), for the Client suggestions.
+  const pastClients = [];
+  [...projects].sort((a, b) => b.id - a.id).forEach(p => {
+    const name = (p.client_name || '').trim();
+    if (name && p.id !== editingId && !pastClients.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+      pastClients.push({ name, address: p.client_address || '' });
+    }
+  });
   const expanded = !isNew || showMore;
   const symbol = CURRENCIES[newProject.currency].symbol;
   const set = (changes) => setNewProject({ ...newProject, ...changes });
@@ -58,8 +66,15 @@ export default function ProjectForm({ d }) {
             onChange={(e) => set({ endDate: e.target.value })} className={field} />
         </Field>
         <Field id="project-client" label="Client">
-          <input id="project-client" type="text" placeholder="Jane Smith" maxLength={120} value={newProject.clientName}
-            onChange={(e) => set({ clientName: e.target.value })} className={field} />
+          <input id="project-client" type="text" placeholder="Jane Smith" maxLength={120} value={newProject.clientName} list="project-client-list" autoComplete="off"
+            onChange={(e) => {
+              // Picking a client from another project also fills their address (if this one has none yet).
+              const known = pastClients.find(c => c.name.toLowerCase() === e.target.value.trim().toLowerCase());
+              set({ clientName: e.target.value, ...(known && !newProject.clientAddress ? { clientAddress: known.address } : {}) });
+            }} className={field} />
+          <datalist id="project-client-list">
+            {pastClients.map(c => <option key={c.name} value={c.name} />)}
+          </datalist>
         </Field>
       </div>
 

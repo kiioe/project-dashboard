@@ -4,6 +4,7 @@ import { MONEY_TYPING, parseMoney, CURRENCIES, formatMoney, sumMoney } from './m
 import { AddButton, BottomSheet } from './PhoneLayout';
 import { useDates, DateInput } from './dates';
 import { suggestPrices } from './prices';
+import InlineMoney from './InlineMoney';
 
 export const ITEM_STATUSES = ['Quoted', 'Booked', 'Invoiced', 'Paid'];
 // An item counts as committed once it's booked; "Quoted" is only an estimate.
@@ -472,7 +473,10 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                 <h4 className="font-semibold text-slate-800">{category.name}</h4>
                 <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
                   {category.budget > 0 ? (
-                    <span>Budget <strong className="text-slate-800">{money(category.budget)}</strong></span>
+                    <span>Budget <strong className="text-slate-800">
+                      <InlineMoney value={category.budget} display={money(category.budget)} label={`budget of ${category.name}`} canEdit={isAdmin}
+                        onSave={(budget) => run(supabase.from('project_categories').update({ budget }).eq('id', category.id))} />
+                    </strong></span>
                   ) : (
                     // A £0 budget (e.g. a Staffing category created by billing) means "not set yet", not "overspent".
                     <span className="flex items-center gap-2">
@@ -536,7 +540,15 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                       <tr key={item.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 sm:p-0 sm:table-row border-t border-slate-100">
                         <td className="basis-full sm:basis-auto sm:table-cell sm:py-2 sm:px-4 text-slate-800 font-medium sm:font-normal">{dates(item.description)}</td>
                         <td className={`${item.supplier ? '' : 'hidden'} sm:table-cell sm:py-2 sm:px-4 text-slate-600`}>{item.supplier || '—'}</td>
-                        <td className="sm:table-cell sm:py-2 sm:px-4 text-slate-600 whitespace-nowrap">{item.quantity} × {money(item.unit_cost)}</td>
+                        <td className="sm:table-cell sm:py-2 sm:px-4 text-slate-600 whitespace-nowrap">
+                          <InlineMoney value={item.quantity} display={String(Number(item.quantity))} label={`quantity of ${item.description}`} positive
+                            canEdit={isAdmin && !itemInvoice.has(item.id)}
+                            onSave={(quantity) => run(supabase.from('cost_items').update({ quantity }).eq('id', item.id))} />
+                          {' × '}
+                          <InlineMoney value={item.unit_cost} display={money(item.unit_cost)} label={`unit cost of ${item.description}`}
+                            canEdit={isAdmin && !itemInvoice.has(item.id)}
+                            onSave={(unit_cost) => run(supabase.from('cost_items').update({ unit_cost }).eq('id', item.id))} />
+                        </td>
                         <td className="sm:table-cell sm:py-2 sm:px-4 text-slate-800 font-medium whitespace-nowrap"><span className="sm:hidden">= </span>{money(item.total)}</td>
                         <td className="sm:table-cell sm:py-2 sm:px-4">
                           {isAdmin ? (
