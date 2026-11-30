@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { buildPriceBook } from '../prices';
 import { useUser, useSession, useOrganization } from '@clerk/react';
 import { createClient } from '@supabase/supabase-js';
 import { parseMoney, CURRENCIES, DEFAULT_CURRENCY, sumMoney, parseHours } from '../money';
@@ -71,6 +72,8 @@ export default function useDashboard() {
   const [moneyFor, setMoneyFor] = useState(null); // invoice id with its payments / credit notes panel open
   const [dateFormat, setDateFormat] = useState(DEFAULT_DATE_FORMAT); // organisation's date format
   const fd = (iso, style) => formatDate(iso, style, dateFormat);
+  const [defaultHourlyRate, setDefaultHourlyRate] = useState(null); // Settings, Rates and prices
+  const [priceRaises, setPriceRaises] = useState([]); // raises of all saved prices, oldest first
   const [showSettings, setShowSettings] = useState(false); // organisation Settings (admins only)
   const shortDate = (iso) => fd(iso, 'weekday');
 
@@ -88,8 +91,11 @@ export default function useDashboard() {
 
   // The organisation's date format (UK unless an admin chose US). No row yet means UK.
   const fetchDateFormat = async () => {
-    const { data } = await supabase.from('org_settings').select('date_format').eq('org_id', organization.id).maybeSingle();
+    const { data } = await supabase.from('org_settings').select('*').eq('org_id', organization.id).maybeSingle();
     setDateFormat(DATE_FORMATS[data?.date_format] ? data.date_format : DEFAULT_DATE_FORMAT);
+    setDefaultHourlyRate(data?.default_hourly_rate == null ? null : Number(data.default_hourly_rate));
+    const raises = await supabase.from('price_raises').select('*').eq('org_id', organization.id).order('raised_at', { ascending: true });
+    setPriceRaises(raises.error ? [] : raises.data);
   };
 
   const fetchProjects = async () => {
@@ -300,10 +306,25 @@ export default function useDashboard() {
     setProjectError('');
   };
 
+  // A new project asks only for name, event date and client; everything else starts from these defaults
+  // (shown in a summary line with "Change"). Agreed 29 Nov 2026.
+  const usualCurrency = () => {
+    const counts = {};
+    projects.forEach(p => { counts[p.currency] = (counts[p.currency] || 0) + 1; });
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || DEFAULT_CURRENCY;
+  };
+  const newProjectDefaults = () => ({
+    ...emptyProject,
+    startDate: todayStr(),
+    owner: user?.fullName || user?.firstName || user?.primaryEmailAddress?.emailAddress || '',
+    currency: usualCurrency(),
+    hourlyRate: defaultHourlyRate ? String(defaultHourlyRate) : ''
+  });
+
   const openNewProjectForm = () => {
     if (showAddForm && editingId === null) return closeProjectForm();
     setEditingId(null);
-    setNewProject(emptyProject);
+    setNewProject(newProjectDefaults());
     setProjectError('');
     setShowAddForm(true);
   };
@@ -333,12 +354,15 @@ export default function useDashboard() {
   const currencyLocked = editingId !== null && categories.some(c => c.project_id === editingId);
 
   const saveProject = async () => {
-    if (!newProject.name.trim() || !newProject.startDate || !newProject.endDate) {
-      setProjectError('Add a project name, start date and end date.');
+    if (!newProject.name.trim() || !newProject.endDate) {
+      setProjectError('Add a project name and the event date.');
       return;
     }
-    if (newProject.endDate < newProject.startDate) {
-      setProjectError('The end date can’t be before the start date.');
+    // A new project's start date defaults to today; for an event already past, it starts on the event date.
+    const startDate = !newProject.startDate || (editingId === null && newProject.endDate < newProject.startDate && newProject.startDate === todayStr())
+      ? newProject.endDate : newProject.startDate;
+    if (newProject.endDate < startDate) {
+      setProjectError('The event date can’t be before the start date.');
       return;
     }
     // Budget and Amount Spent: 0 or more, up to 2 decimal places; blank counts as 0.
@@ -360,7 +384,7 @@ export default function useDashboard() {
     const details = {
       name: newProject.name.trim(),
       status: newProject.status,
-      start_date: newProject.startDate,
+      start_date: startDate,
       end_date: newProject.endDate,
       owner: newProject.owner,
       budget,
@@ -505,6 +529,7 @@ export default function useDashboard() {
   };
 
   // A project's Amount Spent = what was entered on the project + its cost items marked Paid.
+  const priceBook = useMemo(() => buildPriceBook(costItems, projects, priceRaises), [costItems, projects, priceRaises]);
   const itemsFor = (projectId) => costItems.filter(i => i.project_id === projectId);
   const spentFor = (project) => sumMoney([project.spent, itemTotals(itemsFor(project.id)).paid]);
 
@@ -521,7 +546,7 @@ export default function useDashboard() {
   return {
     user, organization, isAdmin, supabase, loading, isPhone, inputClass,
     // settings and dates
-    dateFormat, setDateFormat, fd, shortDate, showSettings, setShowSettings,
+    dateFormat, setDateFormat, fd, defaultHourlyRate, setDefaultHourlyRate, priceRaises, priceBook, refreshOrgSettings: fetchDateFormat, shortDate, showSettings, setShowSettings,
     // projects
     projects, metrics, showAddForm, newProject, setNewProject, projectError, editingId, currencyLocked,
     openNewProjectForm, closeProjectForm, startEditing, saveProject, deleteProject,

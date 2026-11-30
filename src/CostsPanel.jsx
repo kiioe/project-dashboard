@@ -3,6 +3,7 @@ import { Plus, Trash2, Pencil, Clock, FileDown, X } from 'lucide-react';
 import { MONEY_TYPING, parseMoney, CURRENCIES, formatMoney, sumMoney } from './money';
 import { AddButton, BottomSheet } from './PhoneLayout';
 import { useDates, DateInput } from './dates';
+import { suggestPrices } from './prices';
 
 export const ITEM_STATUSES = ['Quoted', 'Booked', 'Invoiced', 'Paid'];
 // An item counts as committed once it's booked; "Quoted" is only an estimate.
@@ -52,30 +53,75 @@ const validateItem = (d) => {
 };
 
 // The fields for adding or editing an item. Kept outside the panel so typing doesn't lose focus.
-function ItemFields({ draft, onChange, symbol, onSave, onCancel, saveLabel }) {
+// Every field has a visible label. Quantity starts at 1 and is selected on focus, so typing replaces it.
+// For a new item, typing its name suggests matching past items (supplier and latest price; see prices.js).
+const fieldLabel = 'flex flex-col gap-1 text-sm font-medium text-slate-700 min-w-0';
+const selectAll = (e) => e.target.select();
+
+function ItemFields({ draft, onChange, symbol, onSave, onCancel, saveLabel, suggest }) {
+  const { date } = useDates();
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const quantity = parseMoney(draft.quantity);
   const unitCost = parseMoney(draft.unitCost);
   const preview = quantity !== null && unitCost !== null ? Math.round(quantity * unitCost * 100) / 100 : null;
+  const suggestions = suggest && showSuggestions ? suggest(draft.description) : [];
+  const pick = (s) => {
+    onChange({ description: s.description, supplier: s.supplier, unitCost: String(s.unitCost) });
+    setShowSuggestions(false);
+  };
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-      <input aria-label="Item description" placeholder="Item, e.g. Marquee hire" value={draft.description}
-        onChange={(e) => onChange({ description: e.target.value })} className={`${inputClass} sm:col-span-2`} />
-      <input aria-label="Supplier" placeholder="Supplier (optional)" value={draft.supplier}
-        onChange={(e) => onChange({ supplier: e.target.value })} className={inputClass} />
-      <input aria-label="Quantity" inputMode="decimal" placeholder="Quantity (or hours)" value={draft.quantity}
-        onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ quantity: e.target.value })} className={inputClass} />
-      <input aria-label="Unit cost" inputMode="decimal" placeholder={`Unit cost (or hourly rate) in ${symbol}`} value={draft.unitCost}
-        onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ unitCost: e.target.value })} className={inputClass} />
-      <select aria-label="Item status" value={draft.status}
-        onChange={(e) => onChange({ status: e.target.value })} className={inputClass}>
-        {ITEM_STATUSES.map(s => <option key={s}>{s}</option>)}
-      </select>
-      <label className="flex items-center gap-2 text-sm text-slate-600">
-        Due
-        <DateInput aria-label="Due date" value={draft.dueDate} wrapperClassName="flex flex-col flex-1 min-w-0"
-          onChange={(e) => onChange({ dueDate: e.target.value })} className={`${inputClass} w-full`} />
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="relative sm:col-span-2">
+        <label className={fieldLabel}>
+          Item
+          <input placeholder="Marquee hire" value={draft.description} autoComplete="off"
+            onChange={(e) => { onChange({ description: e.target.value }); setShowSuggestions(true); }}
+            onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setShowSuggestions(false); }}
+            className={`${inputClass} font-normal`} />
+        </label>
+        {suggestions.length > 0 && (
+          <ul role="listbox" aria-label="Past prices" className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden">
+            {suggestions.map(s => (
+              <li key={s.id}>
+                <button type="button" role="option" aria-selected="false" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(s)}
+                  className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0">
+                  <span className="text-slate-900">{s.description}</span>
+                  {s.supplier && <span className="text-slate-500"> · {s.supplier}</span>}
+                  <span className="font-medium text-slate-900"> · {formatMoney(s.unitCost, s.currency)}</span>
+                  <span className="block text-xs text-slate-500">last used {date(s.lastUsed.slice(0, 10))}{s.unitCost !== s.basePrice ? ` (was ${formatMoney(s.basePrice, s.currency)}, before price raises)` : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <label className={fieldLabel}>
+        Supplier (optional)
+        <input value={draft.supplier} onChange={(e) => onChange({ supplier: e.target.value })} className={`${inputClass} font-normal`} />
       </label>
-      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+      <label className={fieldLabel}>
+        Quantity (or hours)
+        <input inputMode="decimal" value={draft.quantity} onFocus={selectAll}
+          onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ quantity: e.target.value })} className={`${inputClass} font-normal`} />
+      </label>
+      <label className={fieldLabel}>
+        {`Unit cost (${symbol})`}
+        <input inputMode="decimal" placeholder="0.00" value={draft.unitCost} onFocus={selectAll}
+          onChange={(e) => MONEY_TYPING.test(e.target.value) && onChange({ unitCost: e.target.value })} className={`${inputClass} font-normal`} />
+      </label>
+      <label className={fieldLabel}>
+        Status
+        <select value={draft.status} onChange={(e) => onChange({ status: e.target.value })} className={`${inputClass} font-normal`}>
+          {ITEM_STATUSES.map(s => <option key={s}>{s}</option>)}
+        </select>
+      </label>
+      <label className={fieldLabel}>
+        Due date (optional)
+        <DateInput value={draft.dueDate} wrapperClassName="flex flex-col min-w-0"
+          onChange={(e) => onChange({ dueDate: e.target.value })} className={`${inputClass} font-normal w-full`} />
+      </label>
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2 self-end">
         <button onClick={onSave} className={primaryButton}>{saveLabel}</button>
         <button onClick={onCancel} className={secondaryButton}>Cancel</button>
         {preview !== null && <span className="text-sm text-slate-600">Total: <strong>{formatMoney(preview, draft.currency)}</strong></span>}
@@ -86,7 +132,7 @@ function ItemFields({ draft, onChange, symbol, onSave, onCancel, saveLabel }) {
 
 // Shows one project's cost categories and the items inside them.
 // Everyone in the organisation can view; only admins can add, change or delete.
-export default function CostsPanel({ project, categories, items, isAdmin, supabase, orgId, onChanged, unbilledTime = [], onBillTime, invoiceButton = null, invoices = [], itemInvoice = new Map(), onDownloadInvoice, onOpenInvoice, invoiceStatus, phone = false }) {
+export default function CostsPanel({ project, categories, items, isAdmin, supabase, orgId, onChanged, unbilledTime = [], onBillTime, invoiceButton = null, invoices = [], itemInvoice = new Map(), onDownloadInvoice, onOpenInvoice, invoiceStatus, phone = false, priceBook = [] }) {
   const { date, dates } = useDates();
   // phone: adding happens in a panel opened by the round + button ('choose' | 'item' | 'category').
   const [sheet, setSheet] = useState(null);
@@ -182,6 +228,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
   };
 
   // ---- Items ----
+  const suggestNew = (text) => suggestPrices(priceBook, text, project.currency);
   const draftFor = (categoryId) => newItems[categoryId] || emptyItem;
   const setDraft = (categoryId, changes) =>
     setNewItems({ ...newItems, [categoryId]: { ...draftFor(categoryId), ...changes } });
@@ -535,6 +582,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                   onSave={() => addItem(category.id)}
                   onCancel={() => setAddingItemTo(null)}
                   saveLabel="Save item"
+                  suggest={suggestNew}
                 />
               </div>
             ) : (
@@ -597,6 +645,7 @@ export default function CostsPanel({ project, categories, items, isAdmin, supaba
                     onSave={async () => { if (await addItem(catId)) close(); }}
                     onCancel={close}
                     saveLabel="Save item"
+                  suggest={suggestNew}
                   />
                 )}
                 {error && <p className="text-red-600 text-sm" role="alert">{error}</p>}

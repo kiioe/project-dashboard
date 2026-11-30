@@ -52,6 +52,7 @@ export default function PhoneApp({ d }) {
             key={picked.id}
             phone
             project={picked}
+            priceBook={d.priceBook}
             categories={categories.filter(c => c.project_id === picked.id)}
             items={itemsFor(picked.id)}
             isAdmin={isAdmin}

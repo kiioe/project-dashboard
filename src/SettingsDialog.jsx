@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, ArrowLeft, Settings } from 'lucide-react';
-import { DATE_FORMATS, DEFAULT_DATE_FORMAT } from './dates';
+import { DATE_FORMATS, DEFAULT_DATE_FORMAT, useDates } from './dates';
+import { MONEY_TYPING, parseMoney } from './money';
 
 // Organisation settings (agreed 25 Nov 2026). Admins only: members don't see the gear at all.
 // One place for the date format and the business details used on invoices; a home for future settings.
@@ -13,7 +14,7 @@ const labelClass = 'block text-xs font-medium text-slate-600 mb-1';
 const formatNumber = (n) => `INV-${String(n).padStart(4, '0')}`;
 const VAT_TYPING = /^\d{0,3}(\.\d{0,2})?$/;
 
-const emptyForm = { date_format: DEFAULT_DATE_FORMAT, business_name: '', address: '', email: '', payment_details: '', vat: '20' };
+const emptyForm = { date_format: DEFAULT_DATE_FORMAT, business_name: '', address: '', email: '', payment_details: '', vat: '20', hourly_rate: '' };
 const LIMITS = { business_name: 120, address: 500, email: 200, payment_details: 500 };
 
 // The header button that opens Settings. Render it only for admins.
@@ -32,7 +33,7 @@ export function SettingsLink({ phone = false, onClick }) {
   );
 }
 
-export default function SettingsDialog({ supabase, orgId, phone = false, onDateFormatChange, onClose }) {
+export default function SettingsDialog({ supabase, orgId, phone = false, onDateFormatChange, onHourlyRateChange, priceCount = 0, priceRaises = [], onPricesChanged, onClose }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saved, setSaved] = useState(emptyForm); // what's in the database
@@ -42,11 +43,44 @@ export default function SettingsDialog({ supabase, orgId, phone = false, onDateF
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const { date } = useDates();
+  const [raise, setRaise] = useState('');
+  const [raiseConfirm, setRaiseConfirm] = useState(false);
+  const [raiseBusy, setRaiseBusy] = useState(false);
+  const [raiseStatus, setRaiseStatus] = useState('');
+  const lastRaise = priceRaises[priceRaises.length - 1];
+
+  // Raising prices is its own action (not part of Save): it only changes future suggestions.
+  const askRaise = () => {
+    const pct = Number(raise);
+    setRaiseStatus('');
+    if (!(pct > 0 && pct <= 100)) return setError('Enter a percentage more than 0 and up to 100.');
+    setError('');
+    setRaiseConfirm(true);
+  };
+  const doRaise = async () => {
+    setRaiseBusy(true);
+    const r = await supabase.from('price_raises').insert({ org_id: orgId, percent: Math.round(Number(raise) * 100) / 100 });
+    setRaiseBusy(false);
+    setRaiseConfirm(false);
+    if (r.error) return setError('Could not raise the prices. Please try again.');
+    setRaiseStatus(`Prices raised by ${Number(raise)}%`);
+    setRaise('');
+    onPricesChanged?.();
+  };
+  const undoRaise = async () => {
+    setRaiseBusy(true);
+    const r = await supabase.from('price_raises').delete().eq('id', lastRaise.id);
+    setRaiseBusy(false);
+    if (r.error) return setError('Could not undo the raise. Please try again.');
+    setRaiseStatus('Last raise undone');
+    onPricesChanged?.();
+  };
 
   useEffect(() => {
     (async () => {
       const [general, invoice] = await Promise.all([
-        supabase.from('org_settings').select('date_format').eq('org_id', orgId).maybeSingle(),
+        supabase.from('org_settings').select('*').eq('org_id', orgId).maybeSingle(),
         supabase.from('org_invoice_settings').select('*').eq('org_id', orgId).maybeSingle()
       ]);
       if (general.error || invoice.error) {
@@ -61,7 +95,8 @@ export default function SettingsDialog({ supabase, orgId, phone = false, onDateF
         address: s.address || '',
         email: s.email || '',
         payment_details: s.payment_details || '',
-        vat: String(Number(s.default_vat_rate) > 0 ? Number(s.default_vat_rate) : 20)
+        vat: String(Number(s.default_vat_rate) > 0 ? Number(s.default_vat_rate) : 20),
+        hourly_rate: general.data?.default_hourly_rate == null ? '' : String(Number(general.data.default_hourly_rate))
       };
       setSaved(values);
       setForm(values);
@@ -98,17 +133,20 @@ export default function SettingsDialog({ supabase, orgId, phone = false, onDateF
 
   const save = async () => {
     if (!vatValid) return setError('Default VAT rate must be more than 0 and up to 100, with up to 2 decimal places.');
+    if (parseMoney(form.hourly_rate) === null) return setError('Default hourly rate must be 0 or more, with up to 2 decimal places.');
+    const hourlyRate = form.hourly_rate.replace(/\.$/, '') === '' ? null : parseMoney(form.hourly_rate);
     const tooLong = Object.entries(LIMITS).find(([k, max]) => form[k].trim().length > max);
     if (tooLong) return setError('One of the business details is too long.');
     setError('');
     setBusy(true);
     try {
       const now = new Date().toISOString();
-      if (form.date_format !== saved.date_format) {
+      if (form.date_format !== saved.date_format || form.hourly_rate !== saved.hourly_rate) {
         const r = await supabase.from('org_settings')
-          .upsert({ org_id: orgId, date_format: form.date_format, updated_at: now }, { onConflict: 'org_id' });
-        if (r.error) throw new Error('Could not save the date format. Please try again.');
+          .upsert({ org_id: orgId, date_format: form.date_format, default_hourly_rate: hourlyRate, updated_at: now }, { onConflict: 'org_id' });
+        if (r.error) throw new Error('Could not save the date format and hourly rate. Please try again.');
         onDateFormatChange?.(form.date_format);
+        onHourlyRateChange?.(hourlyRate);
       }
       const invoiceChanged = ['business_name', 'address', 'email', 'payment_details', 'vat'].some(k => form[k] !== saved[k]);
       if (invoiceChanged) {
@@ -128,7 +166,8 @@ export default function SettingsDialog({ supabase, orgId, phone = false, onDateF
         ...form,
         business_name: form.business_name.trim(), address: form.address.trim(),
         email: form.email.trim(), payment_details: form.payment_details.trim(),
-        vat: String(Math.round(vatRate * 100) / 100)
+        vat: String(Math.round(vatRate * 100) / 100),
+        hourly_rate: hourlyRate === null ? '' : String(hourlyRate)
       };
       setSaved(clean);
       setForm(clean);
@@ -194,6 +233,45 @@ export default function SettingsDialog({ supabase, orgId, phone = false, onDateF
             <span className={labelClass}>Next invoice number</span>
             <p className="text-sm font-medium text-slate-800 py-2">{formatNumber(nextNumber)}</p>
             <p className="text-xs text-slate-500">Set automatically when an invoice is issued. Numbers already used are skipped.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="font-semibold text-slate-800 mb-1">Rates and prices</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className={labelClass} htmlFor="settings-rate">Default hourly rate</label>
+            <input id="settings-rate" inputMode="decimal" placeholder="0.00" className={inputClass.replace('w-full', 'w-32')} value={form.hourly_rate}
+              onChange={(e) => MONEY_TYPING.test(e.target.value) && set('hourly_rate', e.target.value)} />
+            <p className="text-xs text-slate-500 mt-1">New projects start with this, in their own currency. You can change it on each project. Existing projects and logged time don't change.</p>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="settings-raise">Raise all saved prices by</label>
+            <span className="flex items-center gap-2">
+              <input id="settings-raise" inputMode="decimal" placeholder="5" className={inputClass.replace('w-full', 'w-20')} value={raise}
+                onChange={(e) => { if (/^\d{0,3}(\.\d{0,2})?$/.test(e.target.value)) { setRaise(e.target.value); setRaiseConfirm(false); setRaiseStatus(''); } }} />
+              <span className="text-sm text-slate-600">%</span>
+              <button type="button" onClick={askRaise} disabled={raiseBusy || priceCount === 0}
+                className="px-3 min-h-[40px] rounded-lg bg-white border border-slate-300 text-slate-700 text-sm hover:bg-slate-50 disabled:opacity-60">
+                Raise {priceCount} {priceCount === 1 ? 'price' : 'prices'}
+              </button>
+            </span>
+            {raiseConfirm && (
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-sm" role="alert">
+                <span className="text-slate-700">Raise {priceCount} saved {priceCount === 1 ? 'price' : 'prices'} by {Number(raise)}%?</span>
+                <button type="button" onClick={doRaise} className="px-3 min-h-[36px] rounded-lg bg-blue-600 text-white">Raise</button>
+                <button type="button" onClick={() => setRaiseConfirm(false)} className="px-3 min-h-[36px] rounded-lg bg-slate-200 text-slate-700">Cancel</button>
+              </div>
+            )}
+            {raiseStatus && <p className="text-sm text-green-700 mt-1" role="status">{raiseStatus}</p>}
+            <p className="text-xs text-slate-500 mt-1">Changes the prices suggested for new cost items only. Nothing already entered changes. Takes effect straight away.</p>
+            {lastRaise && (
+              <p className="text-xs text-slate-500 mt-1">
+                Last raise: {Number(lastRaise.percent)}% on {date(lastRaise.raised_at.slice(0, 10))}.{' '}
+                <button type="button" onClick={undoRaise} disabled={raiseBusy} className="text-blue-700 font-medium">Undo</button>
+              </p>
+            )}
           </div>
         </div>
       </section>

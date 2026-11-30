@@ -43,6 +43,10 @@ export default function DashboardDialogs({ d }) {
           orgId={organization.id}
           phone={isPhone}
           onDateFormatChange={setDateFormat}
+          onHourlyRateChange={d.setDefaultHourlyRate}
+          priceCount={d.priceBook.length}
+          priceRaises={d.priceRaises}
+          onPricesChanged={d.refreshOrgSettings}
           onClose={() => setShowSettings(false)}
         />
       )}

@@ -282,6 +282,7 @@ export function ProjectList({ d }) {
                   <td colSpan={isAdmin ? 7 : 6} className="p-4">
                     <CostsPanel
                       project={project}
+                      priceBook={d.priceBook}
                       categories={categories.filter(c => c.project_id === project.id)}
                       items={itemsFor(project.id)}
                       isAdmin={isAdmin}
