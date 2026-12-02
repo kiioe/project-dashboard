@@ -1,3 +1,6 @@
+-- NOTE (2 Dec 2026): its bill_logged_time function was replaced by billing-v2.sql, but keep this
+-- file and run it in order on a new database: it also adds time_entries.cost_item_id, its index
+-- and the "billed hours can't be deleted" rule, which billing-v2.sql relies on.
 -- Bill logged time: turn a project's unbilled time entries into cost items.
 -- Uses the helper functions from cost-tracking.sql. Run once in the Supabase SQL editor.
 
