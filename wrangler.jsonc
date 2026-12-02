@@ -1,0 +1,12 @@
+// Cloudflare hosting (2 Dec 2026): the built app (dist/) is served as static files by a Worker named "sqnce".
+// Cloudflare builds it from GitHub on every push (Workers Builds): main → sqnce.co.uk, other branches → preview addresses.
+// Build command: npm run build. The VITE_* values are set in Cloudflare (Worker → Settings → Build → Variables).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sqnce",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist"
+  },
+  "preview_urls": true
+}
