@@ -7,7 +7,7 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 
 1. ~~Split up `src/App.jsx` + Time Tracking paging/filters~~ (done 29 Nov 2026).
 2. ~~**Simpler entry + auto-filled figures** + billing details auto-fill + Quantity fix~~ **Done 30 Nov** (PR #54; `supabase/rates-and-prices.sql` run 30 Nov).
-3. ~~**Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code~~ **Done 2 Dec** (PRs #56, #57, #59; `supabase/remove-claim-invoice-number.sql` run 2 Dec). Left for E: delete the merged branches and the second Vercel project (see below).
+3. ~~**Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code~~ **Done 2 Dec** (PRs #56, #57, #59; `supabase/remove-claim-invoice-number.sql` run 2 Dec). Left for E: delete the merged branches (see below).
 4. **Test copy + automated tests** (also turns `supabase/` into migrations) + zero-downtime database changes (add first, remove later).
 5. **Launch prep:** hosting plan (Cloudflare if chosen), redirect the old address, Supabase Pro + remove keep-alive, check Clerk's session length (no-logout checks).
 6. **Recharts 2 → 3.**
@@ -40,8 +40,8 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 - [x] **Split up `src/App.jsx`** (29 Nov 2026): no visible change. `App.jsx` is now just sign-in and layout choice; data and actions in `src/dashboard/useDashboard.js`; screens in `src/dashboard/` (desktop sections, phone app and Projects tab, project form, time tracking, dialogs).
 - [ ] **Automated tests** for billing, VAT, rounding, invoicing, progress-from-tasks and date formats.
 - [x] **Delete redundant code** (2 Dec 2026, PR #59): `claim_invoice_number()` dropped; no unused files or libraries found; `bill-logged-time.sql` kept (it also adds `time_entries.cost_item_id`, needed by `billing-v2.sql`); superseded PR #53 closed.
-- [ ] **E: delete the old merged branches** on GitHub (all except `main`; Branches page → bin icons, or in Claude Code: delete every remote branch except `main`). The cloud chat can't delete branches.
-- [ ] **E: delete the second Vercel project `project-dashboard`** (only `project-dashboard-mu-sandy.vercel.app`, none of our domains; the live app is `project-dashboard-wczx`): Vercel → project-dashboard → Settings → Advanced → Delete Project.
+- [ ] **E: delete the old merged branches** on GitHub (all except `main`; 42 left on 2 Dec; Branches page → bin icons, several pages, or in Claude Code: delete every remote branch except `main`). The cloud chat can't delete branches.
+- [x] **Spare Vercel project `project-dashboard` deleted** (E, 2 Dec 2026). The live app is `project-dashboard-wczx`; each pull request now gets one Vercel build.
 - [ ] **Library upgrades:** Recharts 2 → 3 (2.x no longer maintained). (Vite 4 → 8 done 2 Dec, PR #56.)
 - [ ] Idea: **Tailwind 3 → 4** (changes some default styles; needs a screenshot check).
 - [x] **Time Tracking paging and filters** (29 Nov 2026): newest 50 first, "Show more" loads 50 more ("Showing 50 of 120"); filter by project and From/To dates (Clear filters); total hours and entries for everything that matches. Same on the phone (folded "Filter"). No SQL. Code: `src/dashboard/TimeTracking.jsx`.
