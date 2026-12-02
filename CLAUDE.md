@@ -10,7 +10,7 @@ The to-do list is in `ROADMAP.md`. Keep it up to date.
 - **Clerk** for sign-in and organisations. Roles: organisation admins and members.
 - **Supabase** (Postgres) for data, with Clerk as a third-party auth provider. All access is controlled by row-level security.
 - **Libraries** are locked by `package-lock.json` and built with **Node 22** (`engines` in `package.json`). Vercel installs exactly the locked versions.
-- **Tailwind** is currently loaded from the CDN in `index.html`; installing it properly is on the roadmap.
+- **Tailwind 3** is built into the app by Vite (`tailwind.config.cjs`, `postcss.config.cjs`, `src/index.css`); there is no CDN script. Class names must be written out in full in `src/` (no `bg-${colour}-500`), or the build leaves them out.
 
 ## Code map
 
