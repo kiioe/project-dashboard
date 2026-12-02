@@ -1,0 +1,26 @@
+name: Tests
+
+# Runs on every pull request and every merge to main: the app's rules (Vitest),
+# the build, and the database tests on a throwaway Postgres.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: App rules
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Database tests
+        run: PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1) supabase/tests/run.sh
