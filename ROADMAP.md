@@ -7,7 +7,7 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 
 1. ~~Split up `src/App.jsx` + Time Tracking paging/filters~~ (done 29 Nov 2026).
 2. ~~**Simpler entry + auto-filled figures** + billing details auto-fill + Quantity fix~~ **Done 30 Nov** (PR #54; `supabase/rates-and-prices.sql` run 30 Nov).
-3. **Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code.
+3. ~~**Build clean-up:** install Tailwind properly, Vite upgrade, delete redundant code~~ **Done 2 Dec** (PRs #56, #57, #59; `supabase/remove-claim-invoice-number.sql` run 2 Dec). Left for E: delete the merged branches and the second Vercel project (see below).
 4. **Test copy + automated tests** (also turns `supabase/` into migrations) + zero-downtime database changes (add first, remove later).
 5. **Launch prep:** hosting plan (Cloudflare if chosen), redirect the old address, Supabase Pro + remove keep-alive, check Clerk's session length (no-logout checks).
 6. **Recharts 2 → 3.**
@@ -31,7 +31,7 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 - [ ] **Brand name is SQNCE** (decided 21 Nov 2026): a SEQUENCE word mark exists in classes 9/42 (Sequence HQ Ltd, billing software). The app's visible text, page title and home-screen name now say SQNCE (22 Nov). Search the UK IPO for SQNCE before filing.
 - [ ] **Redirect the old address** `project-dashboard-wczx.vercel.app` to `sqnce.co.uk` once nothing relies on it.
 - [ ] **Watch for Cloudflare's registrant-check email** for both domains (Nominet shows name and address "awaiting validation"); unvalidated .uk domains can be suspended.
-- [ ] **Install Tailwind properly** (PostCSS/CLI in the Vite build) and remove the CDN script from `index.html`.
+- [x] **Install Tailwind properly** (2 Dec 2026, PR #57): Tailwind 3.4 built by Vite, CDN script removed; no visual change.
 - [ ] **A test copy of the app.** Separate Supabase project + Vercel previews; turn `supabase/` files into Supabase migrations.
 - [ ] **Zero downtime and no logouts.** Database changes add first, ship the code, remove old parts later (never rename or drop what the live app uses); Vercel instant rollback for bad deploys. At launch: Supabase Pro (no pausing), check Clerk's session length, never change the Clerk instance, keys or main domain once there are customers, switch DNS only once a new host is ready. If code is later lazy-loaded or made offline, add a "new version, refresh" prompt.
 
@@ -39,8 +39,11 @@ The same list lives in the claude.ai Project ("SEQNCE / SEQUENCE v1", `claude/se
 
 - [x] **Split up `src/App.jsx`** (29 Nov 2026): no visible change. `App.jsx` is now just sign-in and layout choice; data and actions in `src/dashboard/useDashboard.js`; screens in `src/dashboard/` (desktop sections, phone app and Projects tab, project form, time tracking, dialogs).
 - [ ] **Automated tests** for billing, VAT, rounding, invoicing, progress-from-tasks and date formats.
-- [ ] **Delete redundant code:** unused code; the second Vercel project (`project-dashboard`) if not needed; `supabase/bill-logged-time.sql` (superseded by `billing-v2.sql`); `claim_invoice_number()` (replaced by `issue_invoice()`); old merged branches.
-- [ ] **Library upgrades:** Recharts 2 → 3 (2.x no longer maintained); Vite 4 → current.
+- [x] **Delete redundant code** (2 Dec 2026, PR #59): `claim_invoice_number()` dropped; no unused files or libraries found; `bill-logged-time.sql` kept (it also adds `time_entries.cost_item_id`, needed by `billing-v2.sql`); superseded PR #53 closed.
+- [ ] **E: delete the old merged branches** on GitHub (all except `main`; Branches page → bin icons, or in Claude Code: delete every remote branch except `main`). The cloud chat can't delete branches.
+- [ ] **E: delete the second Vercel project `project-dashboard`** (only `project-dashboard-mu-sandy.vercel.app`, none of our domains; the live app is `project-dashboard-wczx`): Vercel → project-dashboard → Settings → Advanced → Delete Project.
+- [ ] **Library upgrades:** Recharts 2 → 3 (2.x no longer maintained). (Vite 4 → 8 done 2 Dec, PR #56.)
+- [ ] Idea: **Tailwind 3 → 4** (changes some default styles; needs a screenshot check).
 - [x] **Time Tracking paging and filters** (29 Nov 2026): newest 50 first, "Show more" loads 50 more ("Showing 50 of 120"); filter by project and From/To dates (Clear filters); total hours and entries for everything that matches. Same on the phone (folded "Filter"). No SQL. Code: `src/dashboard/TimeTracking.jsx`.
 - [ ] Idea: **page addresses inside the app** (e.g. `/projects/123`), so links can be shared. Today everything lives at `/`; any other path is a 404.
 
