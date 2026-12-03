@@ -5,11 +5,11 @@ The to-do list is in `ROADMAP.md`. Keep it up to date.
 
 ## Stack
 
-- **React + Vite**, deployed on **Vercel** (`project-dashboard-wczx`). Merging to `main` deploys automatically.
-  Live app: https://sqnce.co.uk (main address). `www.sqnce.co.uk`, `sequenceevents.co.uk` and `www.sequenceevents.co.uk` 308-redirect to it (set in Vercel → Domains; Cloudflare holds CNAMEs to Vercel, proxy off). The old `project-dashboard-wczx.vercel.app` still works.
+- **React + Vite**, hosted on **Cloudflare** since 3 Dec 2026: a Worker named `sqnce` serves the built `dist/` as static files (`wrangler.jsonc`). Cloudflare builds from GitHub: merging to `main` deploys automatically; other branches get preview addresses (`*-sqnce.enoch-kiio.workers.dev`). Build variables (`NODE_VERSION`, `VITE_*`) live in the Worker's Settings → Build. Roll back a bad deploy in Cloudflare (Worker → Deployments). Vercel (`project-dashboard-wczx`) still builds each merge as a fallback until E retires it (about a week after 3 Dec); nothing is served from it.
+  Live app: https://sqnce.co.uk (main address, the Worker's custom domain). `www.sqnce.co.uk`, `sequenceevents.co.uk` and `www.sequenceevents.co.uk` 308-redirect to it, keeping path and query (Cloudflare redirect rules on proxied records). Clerk's DNS records stay DNS only.
 - **Clerk** for sign-in and organisations. Roles: organisation admins and members.
 - **Supabase** (Postgres) for data, with Clerk as a third-party auth provider. All access is controlled by row-level security.
-- **Libraries** are locked by `package-lock.json` and built with **Node 22** (`engines` in `package.json`). Vercel installs exactly the locked versions.
+- **Libraries** are locked by `package-lock.json` and built with **Node 22** (`engines` in `package.json`). Cloudflare's build installs exactly the locked versions (`NODE_VERSION` 22 is set as a build variable).
 - **Tailwind 3** is built into the app by Vite (`tailwind.config.cjs`, `postcss.config.cjs`, `src/index.css`); there is no CDN script. Class names must be written out in full in `src/` (no `bg-${colour}-500`), or the build leaves them out.
 
 ## Code map
@@ -46,7 +46,7 @@ The to-do list is in `ROADMAP.md`. Keep it up to date.
 
 `.github/workflows/keep-alive.yml` stops working if any of these change. Whenever a session touches one of them, make the matching update in the same pull request (or tell E which setting to change), then run the workflow by hand and check it goes green.
 
-- **Supabase key rotated, regenerated, or legacy keys switched off** → update the `SUPABASE_ANON_KEY` repo secret (and `VITE_SUPABASE_ANON_KEY` in Vercel).
+- **Supabase key rotated, regenerated, or legacy keys switched off** → update the `SUPABASE_ANON_KEY` repo secret (and `VITE_SUPABASE_ANON_KEY` in Cloudflare's build variables, then rebuild).
 - **Different Supabase project** (test copy, migration, new project ref) → update the `SUPABASE_URL` secret and run `supabase/keep-alive.sql` and `supabase/keep-alive-v2.sql` there.
 - **`keep_alive()` dropped, renamed or its grants changed** (e.g. turning `supabase/` into migrations, tightening permissions) → keep the function, its `keep_alive_log` table and `grant execute … to anon` in place.
 - **Supabase network restrictions or IP allow-lists turned on** → GitHub's runners must still be able to reach the API.
